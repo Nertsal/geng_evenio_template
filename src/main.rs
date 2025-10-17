@@ -1,6 +1,9 @@
 mod assets;
 mod context;
 mod game;
+mod model;
+mod prelude;
+mod render;
 
 use crate::{assets::Assets, context::Context};
 
@@ -10,12 +13,35 @@ const FIXED_FPS: f64 = 60.0;
 
 #[derive(clap::Parser)]
 struct Args {
+    log: Option<String>,
     #[clap(flatten)]
     geng: geng::CliArgs,
 }
 
 fn main() {
     let args: Args = batbox::cli::parse();
+
+    let mut builder = logger::builder();
+    builder
+        .filter_level(
+            if let Some(level) = args.log.as_deref().or(option_env!("LOG")) {
+                match level {
+                    "trace" => log::LevelFilter::Trace,
+                    "debug" => log::LevelFilter::Debug,
+                    "info" => log::LevelFilter::Info,
+                    "warn" => log::LevelFilter::Warn,
+                    "error" => log::LevelFilter::Error,
+                    "off" => log::LevelFilter::Off,
+                    _ => panic!("invalid log level string"),
+                }
+            } else if cfg!(debug_assertions) {
+                log::LevelFilter::Debug
+            } else {
+                log::LevelFilter::Info
+            },
+        )
+        .filter_module("calloop", log::LevelFilter::Debug);
+    logger::init_with(builder).expect("failed to init logger");
 
     geng::setup_panic_handler();
 
